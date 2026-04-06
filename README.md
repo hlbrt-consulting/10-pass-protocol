@@ -10,7 +10,7 @@ Loop-until-clean enforcement. Hub verification. Override detection. Not advisory
 
 AI coding assistants are fast. They're also confidently wrong.
 
-AI coding assistants don't just change code quality — they change code *volume*. A team that previously shipped 3 PRs/day now ships 10. Review throughput must scale with generation throughput, or the gap becomes a bug factory.
+AI coding assistants don't just change code quality — they change code *volume*. When generation throughput doubles or triples, review throughput must keep up, or the gap becomes a bug factory.
 
 After shipping a production system through 300+ pull requests with AI-assisted development (14,000+ tests, 65 database tables, 59 tool integrations), I found that single-pass code review — human or AI — misses a consistent category of bugs: **cross-cutting regressions in shared code paths.**
 
@@ -22,15 +22,14 @@ What none of them do — yet — is combine **prescribed cognitive dimensions**,
 
 ## How it compares
 
-| | Advisory tools | Auto-fix tools (CodeRabbit, Qodo, Copilot) | Multi-agent (Cursor Bugbot, Anthropic Code Review) | This protocol |
-|---|---|---|---|---|
-| **Passes** | 1 | 1 | 2-8+ (parallel) | 10 (sequential, cognitive) |
-| **Auto-fix?** | No | Yes | Some | Yes — mandatory before commit |
-| **Block merges?** | No | Yes (configurable) | No | Yes (severity-gated) |
-| **Loop until clean?** | No | Re-trigger on request | Per-commit re-review | Yes — full restart after fixes |
-| **Prescribed cognitive dimensions?** | No | No | Same analysis, different order | Yes — 10 orthogonal focus areas |
-| **Hub verification?** | No | No | No | Yes (Pass 7) |
-| **Override detection?** | No | No | No | Yes |
+| Feature | Best existing tools | This protocol |
+|---------|-------------------|---------------|
+| **Auto-fix** | Yes — CodeRabbit, Qodo, Copilot | Yes — mandatory before re-review |
+| **Block merges** | Yes — CodeRabbit, Qodo | Yes — severity-gated |
+| **Multiple analysis angles** | Yes — parallel agents with specialties (Anthropic Code Review, Cursor Bugbot, CodeForge) | Yes — 10 sequential passes, same agent switching cognitive modes |
+| **Re-review after fixes** | Partial — manual re-trigger or per-commit | Full restart of all 10 passes after every fix round |
+| **Hub verification** | Static call graphs (SonarQube) | Cognitive: enumerate all producers × consumers, reason about each pair |
+| **Override detection** | No | Yes |
 
 ## The protocol
 
@@ -158,23 +157,23 @@ All bypass attempts are handled identically:
 
 This catches "ship it", "just push", "that's fine", "we'll fix it later", "c'est bon", "LGTM" — any social pressure to skip the gate.
 
-**Emergency escape hatch**: A genuine production emergency (site down, data corruption in progress, security breach being actively exploited) is not social pressure — it's a valid reason to ship a targeted fix with known trade-offs. In that case: acknowledge the open findings explicitly, ship the minimal fix, and open a tracking issue for the deferred findings with the round N report attached. The protocol resumes on the follow-up PR. The key distinction: an emergency skips the *loop*, not the *awareness*. You always know what you're shipping.
+**Emergency escape hatch**: A genuine production emergency (site down, data corruption in progress, security breach being actively exploited) is not social pressure — it's a valid reason to ship a targeted fix with known trade-offs. In that case: acknowledge the open findings explicitly in the report, note which findings are deferred, and proceed with the minimal fix. The protocol resumes on the follow-up change. The key distinction: an emergency skips the *loop*, not the *awareness*. You always know what you're shipping.
 
 ---
 
 ## What's novel here
 
-Most of this protocol builds on established foundations. The individual review categories (logic, security, edge cases) are standard practice — rooted in Fagan Inspections (1976) and viewpoint-based reading techniques. Iterative self-refinement is well-studied (Self-Refine, Madaan et al., NeurIPS 2023). Multi-agent adversarial review exists (ASDLC.io patterns, adversarial-review). Auto-fix and merge-blocking exist in production tools (CodeRabbit, Qodo). Multi-pass analysis exists (Cursor Bugbot's 8-pass majority voting).
+Most of this protocol builds on established foundations. The individual review categories (logic, security, edge cases) are standard practice — rooted in Fagan Inspections (1976) and viewpoint-based reading techniques. Iterative self-refinement is well-studied (Self-Refine, Madaan et al., NeurIPS 2023). Multi-agent adversarial review exists (ASDLC.io patterns, adversarial-review). Auto-fix and merge-blocking ship in production tools. Multi-agent systems already dispatch specialized reviewers for security, logic, and performance in parallel.
 
-What's novel is the **specific composition** — elements that, as far as I can find, don't exist together in any published protocol or shipped tool:
+What's novel is the **specific composition and execution model** — elements that, as far as I can find, don't exist together in any published protocol or shipped tool:
 
 1. **Severity-gated loop with mandatory fix** — Existing tools either auto-fix without re-review, or re-review without mandatory fix, or cap iterations. This protocol requires the AI to *fix every finding above LOW, then restart all 10 passes from scratch*, repeating until the report shows zero CRITICAL/HIGH/MEDIUM. The severity tiers are non-negotiable — no downgrading to exit the loop. No existing tool enforces this specific combination: tiered severity + mandatory fix + full re-review + hard gate.
 
-2. **Hub Verification as a cognitive review step** — Static analysis tools can map call graphs (SonarQube's `get_upstream_call_flow`, blast-radius.dev). But no review protocol I've found mandates the reviewer to *explicitly enumerate ALL producers and ALL consumers of shared code and verify every pair* as a cognitive exercise. The difference: a call graph shows you the connections; Hub Verification forces you to *reason about each one*. This catches implicit contracts ("this field is never null after creation") that static analysis cannot see.
+2. **Hub Verification as a cognitive review step** — Static analysis tools can map call graphs and blast radius. But no review protocol I've found mandates the reviewer to *explicitly enumerate ALL producers and ALL consumers of shared code and verify every pair* as a cognitive exercise. The difference: a call graph shows you the connections; Hub Verification forces you to *reason about each one*. This catches implicit contracts ("this field is never null after creation") that static analysis cannot see.
 
 3. **Dispatch Path Verification** — The mandatory checklist for new integration points: "New event type → must exist in emitter AND handler AND type definition." No prior art found for this specific pattern. It eliminates phantom components — things defined but never consumed, or consumed but never emitted.
 
-4. **Override detection** — Adversarial framing in code review exists (ASDLC.io Builder-Critic, multi-model debate). What doesn't exist: a clause that detects *social pressure to skip the review itself* ("ship it", "that's fine", "we'll fix later") and responds by restating findings and fixing them immediately — not by complying. This is adversarial prompt safety applied to dev workflow, not adversarial code analysis.
+4. **Override detection** — Adversarial framing in code review exists (builder-critic patterns, multi-model debate). What doesn't exist: a clause that detects *social pressure to skip the review itself* ("ship it", "that's fine", "we'll fix later") and responds by restating findings and fixing them immediately — not by complying. This is adversarial prompt safety applied to dev workflow, not adversarial code analysis.
 
 5. **Mid-fix cascade** — New findings discovered during fixing get added to the current round immediately. Without this, fixes that introduce new issues escape the loop. Not found in any published protocol.
 
@@ -197,7 +196,7 @@ Production context from the system where this protocol was developed:
 
 **Honest accounting**: the system had hotfixes and reverts *before* the protocol matured. Hub Verification (Pass 7) was specifically added after a regression where a template cleanup function was deployed without checking that it broke a different code path's output. That incident — a filter designed for path A silently blocking path B — is exactly the class of bug the protocol now catches.
 
-Since the protocol reached its current form, regression rate dropped significantly, but I don't have controlled A/B data to quantify "how much." What I can say: the bugs the protocol catches *feel different* from what a single-pass review finds — they're cross-cutting, implicit-contract violations that no individual pass would surface without the explicit producer × consumer enumeration.
+Since the protocol reached its current form, regression rate dropped significantly, but I don't have controlled A/B data to quantify "how much." What I can say: the bugs the protocol catches are qualitatively different from what a single-pass review finds — they're cross-cutting, implicit-contract violations that require explicit producer × consumer enumeration to surface.
 
 The protocol adds 30 seconds for simple changes, 2-5 minutes for complex shared-path modifications. The alternative — a production regression, an emergency hotfix, a user-facing incident — costs hours.
 
