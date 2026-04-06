@@ -16,19 +16,21 @@ After shipping a production system through 300+ pull requests with AI-assisted d
 
 This protocol was developed iteratively. Early versions were simpler. Each production incident taught me a new failure mode, and each failure mode became a new pass or sub-check. The protocol you see here is the result of that evolution — not a theoretical design.
 
-The AI code review tools that exist today are advisory. They comment on PRs. They don't block. They don't fix. They don't loop.
+AI code review tools have matured rapidly. Some now auto-fix findings (CodeRabbit, Qodo, Copilot). Some block merges (CodeRabbit, Qodo). Some run multiple parallel agents (Cursor Bugbot's 8-pass majority voting, Anthropic's multi-agent Code Review). The iterative self-refinement pattern is well-studied (Self-Refine, NeurIPS 2023; LLMLOOP, ICSME 2025).
 
-This protocol does.
+What none of them do — yet — is combine **prescribed cognitive dimensions**, **severity-gated looping with mandatory fix**, **hub verification of shared code paths**, and **override detection** into a single integrated protocol. That's what this is.
 
 ## How it compares
 
-| | Single-pass tools | Multi-model approaches | This protocol |
-|---|---|---|---|
-| **Passes** | 1 | 2-5 (parallel) | 10 (sequential, cognitive) |
-| **Loop?** | No | No | Yes — until clean |
-| **Fix?** | No (comments only) | No | Yes — mandatory before commit |
-| **Hub verification?** | No | No | Yes (Pass 7) |
-| **Override detection?** | No | No | Yes |
+| | Advisory tools | Auto-fix tools (CodeRabbit, Qodo, Copilot) | Multi-agent (Cursor Bugbot, Anthropic Code Review) | This protocol |
+|---|---|---|---|---|
+| **Passes** | 1 | 1 | 2-8+ (parallel) | 10 (sequential, cognitive) |
+| **Auto-fix?** | No | Yes | Some | Yes — mandatory before commit |
+| **Block merges?** | No | Yes (configurable) | No | Yes (severity-gated) |
+| **Loop until clean?** | No | Re-trigger on request | Per-commit re-review | Yes — full restart after fixes |
+| **Prescribed cognitive dimensions?** | No | No | Same analysis, different order | Yes — 10 orthogonal focus areas |
+| **Hub verification?** | No | No | No | Yes (Pass 7) |
+| **Override detection?** | No | No | No | Yes |
 
 ## The protocol
 
@@ -162,17 +164,19 @@ This catches "ship it", "just push", "that's fine", "we'll fix it later", "c'est
 
 ## What's novel here
 
-Most of this protocol uses well-known review categories. The 10 individual passes (logic, edge cases, security, etc.) are standard practice — rooted in Fagan Inspections (1976) and viewpoint-based reading techniques from decades of software engineering research. What's novel is not the passes themselves, but the **system behavior** when applied to AI-assisted development:
+Most of this protocol builds on established foundations. The individual review categories (logic, security, edge cases) are standard practice — rooted in Fagan Inspections (1976) and viewpoint-based reading techniques. Iterative self-refinement is well-studied (Self-Refine, Madaan et al., NeurIPS 2023). Multi-agent adversarial review exists (ASDLC.io patterns, adversarial-review). Auto-fix and merge-blocking exist in production tools (CodeRabbit, Qodo). Multi-pass analysis exists (Cursor Bugbot's 8-pass majority voting).
 
-1. **Loop-until-clean with mandatory fix** — Every other tool I've found is advisory. They flag issues. This protocol requires the AI to *fix every finding above LOW before the loop can exit*. The difference between "here are 3 issues" and "here are 3 issues and I've fixed all of them and re-verified" is the difference between a linter and a quality gate.
+What's novel is the **specific composition** — elements that, as far as I can find, don't exist together in any published protocol or shipped tool:
 
-2. **Hub Verification** — The explicit requirement to enumerate ALL producers and ALL consumers of a shared code path, then verify every producer × consumer pair. This catches the class of bugs where a fix for caller A silently breaks caller B — a persistent source of production regressions in my codebase.
+1. **Severity-gated loop with mandatory fix** — Existing tools either auto-fix without re-review, or re-review without mandatory fix, or cap iterations. This protocol requires the AI to *fix every finding above LOW, then restart all 10 passes from scratch*, repeating until the report shows zero CRITICAL/HIGH/MEDIUM. The severity tiers are non-negotiable — no downgrading to exit the loop. No existing tool enforces this specific combination: tiered severity + mandatory fix + full re-review + hard gate.
 
-3. **Dispatch Path Verification** — The checklist pattern for new integration points. "New event type? It must exist in emitter AND handler AND type definition." This eliminates phantom components — things that are defined but never consumed, or consumed but never emitted.
+2. **Hub Verification as a cognitive review step** — Static analysis tools can map call graphs (SonarQube's `get_upstream_call_flow`, blast-radius.dev). But no review protocol I've found mandates the reviewer to *explicitly enumerate ALL producers and ALL consumers of shared code and verify every pair* as a cognitive exercise. The difference: a call graph shows you the connections; Hub Verification forces you to *reason about each one*. This catches implicit contracts ("this field is never null after creation") that static analysis cannot see.
 
-4. **Override detection** — The clause that detects social pressure to skip the review ("ship it", "that's fine", "we'll fix later") and treats it as a trigger to *restate the findings and fix them*, not to comply. This is adversarial prompt safety applied to dev workflow.
+3. **Dispatch Path Verification** — The mandatory checklist for new integration points: "New event type → must exist in emitter AND handler AND type definition." No prior art found for this specific pattern. It eliminates phantom components — things defined but never consumed, or consumed but never emitted.
 
-5. **Mid-fix cascade** — The rule that new findings discovered during fixing get added to the current round immediately. Without this, fixes that introduce new issues escape the loop.
+4. **Override detection** — Adversarial framing in code review exists (ASDLC.io Builder-Critic, multi-model debate). What doesn't exist: a clause that detects *social pressure to skip the review itself* ("ship it", "that's fine", "we'll fix later") and responds by restating findings and fixing them immediately — not by complying. This is adversarial prompt safety applied to dev workflow, not adversarial code analysis.
+
+5. **Mid-fix cascade** — New findings discovered during fixing get added to the current round immediately. Without this, fixes that introduce new issues escape the loop. Not found in any published protocol.
 
 ---
 
