@@ -1,0 +1,22 @@
+name: Bug in the documentation
+description: Report a typo, broken link, factual error, or ambiguous wording in the protocol.
+title: "[doc] "
+labels: ["documentation"]
+body:
+  - type: textarea
+    id: location
+    attributes:
+      label: Where in the protocol?
+      description: Section or heading.
+    validations:
+      required: true
+  - type: textarea
+    id: issue
+    attributes:
+      label: What's wrong?
+    validations:
+      required: true
+  - type: textarea
+    id: suggestion
+    attributes:
+      label: Suggested fix (optional)

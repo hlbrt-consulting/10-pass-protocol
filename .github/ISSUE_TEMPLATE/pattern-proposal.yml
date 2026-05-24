@@ -1,0 +1,40 @@
+name: Pattern proposal
+description: Propose a sub-check, heuristic, or rephrasing that improves detection.
+title: "[pattern] "
+labels: ["pattern-proposal", "needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use this template to propose an addition or change to the protocol grounded in evidence (production runs, test data, model evaluations).
+        For theoretical suggestions without evidence, open a Discussion instead.
+  - type: textarea
+    id: pattern
+    attributes:
+      label: The proposed pattern
+      description: Describe the sub-check, heuristic, or rewording.
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Evidence
+      description: |
+        Bugs this would have caught, test results, model runs, or papers supporting the proposal.
+        Empirical evidence preferred over reasoning alone.
+    validations:
+      required: true
+  - type: textarea
+    id: pass-affected
+    attributes:
+      label: Which pass(es) does this affect?
+      description: Pass 1-10, or a new pass entirely.
+    validations:
+      required: true
+  - type: textarea
+    id: false-positive-impact
+    attributes:
+      label: Estimated false-positive impact
+      description: |
+        Does this pattern increase noise (more findings to review per round)? Is the precision worth the recall gain?
+        Be honest — over-eager patterns degrade the protocol.

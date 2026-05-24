@@ -1,0 +1,46 @@
+name: Failure mode report
+description: Report a real bug the 10 passes failed to catch in production.
+title: "[failure-mode] "
+labels: ["failure-mode", "needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This template is for **concrete production failures** the protocol missed.
+        For abstract suggestions or improvements without a concrete miss, use the Pattern Proposal template or open a Discussion.
+  - type: textarea
+    id: bug-summary
+    attributes:
+      label: Bug summary
+      description: What happened in production? Be specific about the user-visible symptom and the underlying cause.
+      placeholder: "e.g. The pagination endpoint returned duplicate rows when offset and a concurrent insert overlapped."
+    validations:
+      required: true
+  - type: textarea
+    id: code-change
+    attributes:
+      label: The code change that introduced the bug
+      description: Paste or describe the change. Redact sensitive parts. Include the file path or module class.
+    validations:
+      required: true
+  - type: textarea
+    id: which-pass
+    attributes:
+      label: Which pass should have caught this?
+      description: |
+        Be specific. "Pass 3 (race conditions) — the change introduced a TOCTOU between fetch and write, but I did not enumerate the concurrent writers."
+        If no current pass would have caught it, say so explicitly — that's the most valuable case.
+    validations:
+      required: true
+  - type: textarea
+    id: model-and-context
+    attributes:
+      label: Model and context (optional but useful)
+      description: |
+        Which model executed the protocol? Approximate context size at the time? Was this in a multi-round loop?
+        This helps diagnose whether the miss was a protocol gap or a model adherence issue.
+  - type: textarea
+    id: proposed-fix
+    attributes:
+      label: Proposed protocol change (optional)
+      description: If you have a concrete fix — a new sub-check, a rewording, a new pass — propose it here.
